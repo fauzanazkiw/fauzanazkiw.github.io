@@ -1,6 +1,6 @@
 # Build spec (for anyone writing a component)
 
-Personal site for Azki Fauzan. Astro 7 + Svelte 5 (runes: `$state`, `$derived`, `$effect`, `$props`), static output, deployed to GitHub Pages at `/portfolio/`. TypeScript in `<script lang="ts">`.
+Personal site for Azki Fauzan. Astro 7 + Svelte 5 (runes: `$state`, `$derived`, `$effect`, `$props`), static output, deployed to GitHub Pages at the domain root. TypeScript in `<script lang="ts">`.
 
 Goal: professional first, with creative touches that stand out. Every effect must have a purpose. Calm, typographic, one centred 720px column.
 

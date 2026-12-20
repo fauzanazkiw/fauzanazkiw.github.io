@@ -21,7 +21,7 @@ export const profile = {
   email: "azkiff23@gmail.com",
   phone: "+62 895-3233-68030",
   github: "fauzanazkiw",
-  portfolio: "https://fauzanazkiw.github.io/portfolio/",
+  portfolio: "https://fauzanazkiw.github.io/",
   workModes: "on-site, hybrid or remote · WIB (UTC+7)",
 };
 

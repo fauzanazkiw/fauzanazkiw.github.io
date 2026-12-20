@@ -6,9 +6,9 @@ import sitemap from "@astrojs/sitemap";
 
 // https://astro.build/config
 export default defineConfig({
-  // GitHub Pages project site: https://fauzanazkiw.github.io/portfolio-v1/
+  // GitHub Pages user site: https://fauzanazkiw.github.io/
   site: "https://fauzanazkiw.github.io",
-  base: "/portfolio-v1",
+  base: "/",
   integrations: [
     svelte(),
     sitemap({

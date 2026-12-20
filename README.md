@@ -1,6 +1,6 @@
 # azkiff23
 
-Azki Fauzan Firdaus's personal site. Astro 7, with Svelte 5 for the interactive parts. Static output, live at https://fauzanazkiw.github.io/portfolio/.
+Azki Fauzan Firdaus's personal site. Astro 7, with Svelte 5 for the interactive parts. Static output, live at https://fauzanazkiw.github.io/.
 
 ```sh
 pnpm install
@@ -21,7 +21,7 @@ pnpm build     # static site in dist/
 
 ## Deploying
 
-The site is deployed to GitHub Pages from the `portfolio` repository at https://fauzanazkiw.github.io/portfolio/. `.github/workflows/deploy.yml` builds `dist/` and publishes it with GitHub Actions on every push to `main`, once a day (so the contribution graph stays fresh), and on demand from the Actions tab.
+The site is deployed to GitHub Pages from the `fauzanazkiw.github.io` repository at https://fauzanazkiw.github.io/. `.github/workflows/deploy.yml` builds `dist/` and publishes it with GitHub Actions on every push to `main`, once a day (so the contribution graph stays fresh), and on demand from the Actions tab.
 
 Once per repository: open Settings → Pages and set **Source** to **GitHub Actions**. After that, push to `main` and the workflow builds and deploys in about a minute.
 
@@ -29,7 +29,7 @@ To build and preview locally:
 
 ```sh
 pnpm build
-pnpm preview   # http://localhost:4321/portfolio/
+pnpm preview   # http://localhost:4321/
 ```
 
-`astro.config.mjs` sets `site` and `base: '/portfolio'`. `src/lib/base.ts` prefixes every root-absolute link with that base, so if the repository (or custom domain) changes, update `base` in `astro.config.mjs`, `base`/`SITE` in `src/lib/base.ts`, and the sitemap URL in `public/robots.txt`.
+`astro.config.mjs` sets `site` and `base: '/'`. `src/lib/base.ts` prefixes every root-absolute link with that base, so if the repository (or custom domain) changes, update `base` in `astro.config.mjs`, `base`/`SITE` in `src/lib/base.ts`, and the sitemap URL in `public/robots.txt`.

@@ -1,5 +1,5 @@
-// GitHub Pages serves this repository as a project site:
-// https://fauzanazkiw.github.io/portfolio/
+// GitHub Pages user site, served from the domain root:
+// https://fauzanazkiw.github.io/
 // `base` is '' when the site is served from a domain root instead.
 const configured = import.meta.env.BASE_URL || '/';
 export const base = configured.replace(/\/+$/, '');
