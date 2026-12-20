@@ -1,0 +1,448 @@
+---
+// Footer artwork: a small pixel-art city at street level. Buildings with lit
+// windows line a road, and two little cars drive past in opposite lanes.
+---
+<div class="art" data-art>
+  <div class="scene">
+    <canvas
+      width="240"
+      height="81"
+      role="button"
+      tabindex="0"
+      data-cursor="tap a car"
+      aria-label="Pixel drawing of a city at street level with two small cars. Activate to speed the cars up."></canvas>
+  </div>
+</div>
+
+<script>
+  import { play } from '../lib/sound';
+
+  const root = document.querySelector<HTMLElement>('[data-art]');
+  const cv = root?.querySelector<HTMLCanvasElement>('canvas');
+  const ctx = cv?.getContext('2d');
+  if (root && cv && ctx) {
+    const BASE = 62;                       // the pavement line the buildings stand on
+    const ROAD_TOP = 64, ROAD_BOT = 80;    // the road band
+    const H = ROAD_BOT + 1;                // end on the road's bottom edge: the art sits flush with the footer
+    const LANE_Y = 72;                     // dashed centre line
+
+    const mobileMq = matchMedia('(max-width: 760px)');
+    const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
+
+    type Palette = {
+      paper: string; surface: string; rule: string; strong: string; muted: string;
+      accent: string; ok: string; warn: string; danger: string;
+    };
+    let c: Palette = {
+      paper: '', surface: '', rule: '', strong: '', muted: '',
+      accent: '', ok: '', warn: '', danger: '',
+    };
+    const readColours = () => {
+      const s = getComputedStyle(document.documentElement), v = (n: string) => s.getPropertyValue(n).trim();
+      c = {
+        paper: v('--paper'), surface: v('--surface'), rule: v('--rule'), strong: v('--rule-strong'),
+        muted: v('--muted'), accent: v('--accent'), ok: v('--ok'), warn: v('--warn'), danger: v('--danger'),
+      };
+    };
+
+    const px = (x: number, y: number, w = 1, h = 1, col?: string) => {
+      if (col) ctx.fillStyle = col;
+      ctx.fillRect(Math.round(x), Math.round(y), w, h);
+    };
+
+    // A tiny integer hash, so every window keeps the same life on every visit.
+    const hash = (a: number, b: number, d = 0) => {
+      let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(d, 1442695041)) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+    };
+
+    type Kind = 'flat' | 'step' | 'spire' | 'tank' | 'billboard' | 'gable';
+    type WindowLight = { x: number; y: number; col: 'warn' | 'accent' | 'ok'; phase: number; speed: number; on: boolean };
+    type Building = { x: number; w: number; top: number; bodyTop: number; kind: Kind; win: WindowLight[]; seed: number };
+    type FarBuilding = { x: number; w: number; top: number; spike: boolean };
+
+    const buildCity = (W: number): Building[] => {
+      const out: Building[] = [];
+      let seed = 31;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+      const kinds: Kind[] = ['flat', 'spire', 'step', 'tank', 'billboard', 'gable', 'flat', 'spire'];
+      let x = 2, i = 0;
+      while (x < W - 6) {
+        const w = Math.round(15 + rnd() * 9);          // 15–24px wide
+        const gap = rnd() < 0.4 ? 0 : 1 + Math.round(rnd() * 2);
+        const h = Math.round(27 + rnd() * 17);         // 27–44px tall
+        const kind = kinds[(i + Math.floor(rnd() * 2)) % kinds.length];
+        const top = BASE - h;
+        const bodyTop =
+          kind === 'spire' ? top + 8
+          : kind === 'tank' ? top + 6
+          : kind === 'billboard' ? top + 9
+          : kind === 'step' ? top + 6
+          : kind === 'gable' ? top + 5
+          : top + 3;
+
+        // A neat grid of 2×2 windows, leaving the ground floor for a door.
+        const win: WindowLight[] = [];
+        const pad = 3;
+        const cols = Math.max(1, Math.floor((w - pad * 2 + 2) / 4));
+        const rows = Math.max(1, Math.floor((BASE - 10 - (bodyTop + 4)) / 4) + 1);
+        const gridW = cols * 2 + (cols - 1) * 2;
+        const gx = x + Math.round((w - gridW) / 2);
+        for (let r = 0; r < rows; r++) {
+          for (let col = 0; col < cols; col++) {
+            const hv = hash(i + 1, r * 17 + col * 5 + 1, 7);
+            const wv = hash(i + 1, r * 13 + col * 3 + 2, 11);
+            win.push({
+              x: gx + col * 4,
+              y: bodyTop + 4 + r * 4,
+              col: wv < 0.62 ? 'warn' : wv < 0.86 ? 'accent' : 'ok',
+              phase: hv * 6.283,
+              speed: hv < 0.72 ? 0 : 0.5 + wv * 1.3,
+              on: hash(i + 1, r * 7 + col * 3 + 4, 3) > 0.18,
+            });
+          }
+        }
+        out.push({ x, w, top, bodyTop, kind, win, seed: i });
+        x += w + gap;
+        i++;
+      }
+      return out;
+    };
+
+    const buildFar = (W: number): FarBuilding[] => {
+      const out: FarBuilding[] = [];
+      let seed = 91;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+      let x = -2;
+      while (x < W) {
+        const w = Math.round(6 + rnd() * 9);
+        const gap = Math.round(rnd() * 2);
+        const h = Math.round(9 + rnd() * 17);
+        out.push({ x, w, top: BASE - h, spike: rnd() < 0.25 });
+        x += w + gap;
+      }
+      return out;
+    };
+
+    const buildGrain = (W: number): [number, number][] => {
+      const out: [number, number][] = [];
+      let seed = 17;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+      for (let i = 0; i < Math.round(W * 0.5); i++) {
+        out.push([
+          Math.floor(rnd() * W),
+          ROAD_TOP + 1 + Math.floor(rnd() * (ROAD_BOT - ROAD_TOP - 1)),
+        ]);
+      }
+      return out;
+    };
+
+    const findLamps = (buildings: Building[]): number[] => {
+      const out: number[] = [];
+      for (let i = 0; i < buildings.length - 1 && out.length < 3; i++) {
+        const a = buildings[i], b = buildings[i + 1];
+        const gap = b.x - (a.x + a.w);
+        if (gap >= 3) out.push(Math.round(a.x + a.w + gap / 2));
+      }
+      return out;
+    };
+
+    let W = 240;
+    let city: Building[] = [];
+    let far: FarBuilding[] = [];
+    let grain: [number, number][] = [];
+    let lamps: number[] = [];
+
+    // ── Drawing ─────────────────────────────────────────────────────────────
+    const drawFar = () => {
+      ctx.globalAlpha = 0.85;
+      for (const b of far) {
+        px(b.x, b.top, b.w, BASE - b.top, c.rule);
+        if (b.spike) px(b.x + Math.floor(b.w / 2), b.top - 2, 1, 2, c.rule);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const drawBody = (x: number, y: number, w: number, h: number) => {
+      px(x, y, w, h, c.strong);
+      px(x + 1, y + 1, w - 2, h - 2, c.surface);
+    };
+
+    const winColour = (k: WindowLight['col']) => (k === 'warn' ? c.warn : k === 'accent' ? c.accent : c.ok);
+
+    const drawBuilding = (b: Building, sec: number) => {
+      // Rooftop bits go behind the body, so the roofline stays crisp.
+      if (b.kind === 'flat') {
+        px(b.x + 3, b.top, 6, 3, c.strong);
+        px(b.x + 4, b.top + 1, 4, 1, c.rule);
+        px(b.x + b.w - 8, b.top + 1, 4, 2, c.strong);
+      } else if (b.kind === 'step') {
+        const cw = Math.max(6, b.w - 8);
+        drawBody(b.x + Math.floor((b.w - cw) / 2), b.top, cw, b.bodyTop - b.top + 1);
+        if (cw >= 10) px(b.x + Math.floor(b.w / 2) - 1, b.top + 2, 2, 2, c.warn);
+      } else if (b.kind === 'spire') {
+        const mx = b.x + Math.floor(b.w / 2);
+        px(mx, b.top, 1, 8, c.strong);
+        px(mx - 1, b.top + 3, 3, 1, c.strong);
+        px(mx, b.top - 1, 1, 1, Math.sin(sec * 2.4) > 0.1 ? c.danger : c.rule);
+      } else if (b.kind === 'tank') {
+        const tx = b.x + Math.floor((b.w - 8) / 2);
+        px(tx + 1, b.top + 4, 1, 2, c.strong);
+        px(tx + 6, b.top + 4, 1, 2, c.strong);
+        px(tx, b.top + 1, 8, 3, c.strong);
+        px(tx + 1, b.top + 2, 6, 1, c.rule);
+        px(tx + 1, b.top, 6, 1, c.strong);
+      } else if (b.kind === 'billboard') {
+        const bw = Math.min(16, b.w + 2);
+        const bx = b.x + Math.floor((b.w - bw) / 2);
+        px(bx + 3, b.top + 6, 1, 3, c.strong);
+        px(bx + bw - 4, b.top + 6, 1, 3, c.strong);
+        px(bx, b.top, bw, 6, c.strong);
+        px(bx + 1, b.top + 1, bw - 2, 4, c.accent);
+        px(bx + 2, b.top + 2, bw - 4, 1, c.paper);
+        px(bx + 2, b.top + 4, Math.max(2, bw - 8), 1, c.paper);
+      } else if (b.kind === 'gable') {
+        for (let k = 0; k < 5; k++) {
+          const rw = b.w - 2 - k * 4;
+          if (rw < 2) break;
+          px(b.x + Math.floor((b.w - rw) / 2), b.bodyTop - 1 - k, rw, 1, c.strong);
+        }
+      }
+
+      drawBody(b.x, b.bodyTop, b.w, BASE - b.bodyTop);
+
+      // Lit windows: most are steady, a few blink slowly.
+      for (const win of b.win) {
+        const lit = win.on && (win.speed === 0 || Math.sin(sec * win.speed + win.phase) > -0.6);
+        px(win.x, win.y, 2, 2, lit ? winColour(win.col) : c.rule);
+      }
+
+      // Ground floor: a door with a warm light, and sometimes an awning.
+      const dx = b.x + Math.floor(b.w / 2) - 2;
+      px(dx, BASE - 6, 5, 6, c.strong);
+      px(dx + 1, BASE - 5, 3, 5, c.rule);
+      px(dx + 2, BASE - 3, 1, 1, c.warn);
+      if (hash(b.seed + 1, 3, 5) > 0.55) px(dx - 2, BASE - 8, 9, 1, c.accent);
+    };
+
+    const drawGround = () => {
+      // pavement and curb
+      px(0, BASE, W, 1, c.strong);
+      px(0, BASE + 1, W, 1, c.rule);
+      // road
+      px(0, ROAD_TOP, W, 1, c.strong);
+      px(0, ROAD_TOP + 1, W, ROAD_BOT - ROAD_TOP - 1, c.rule);
+      px(0, ROAD_BOT, W, 1, c.strong);
+
+      ctx.globalAlpha = 0.35;
+      for (const [gx, gy] of grain) px(gx, gy, 1, 1, c.strong);
+      ctx.globalAlpha = 1;
+
+      // dashed centre line
+      ctx.globalAlpha = 0.7;
+      for (let x = 3; x < W; x += 18) px(x, LANE_Y, 7, 1, c.muted);
+      ctx.globalAlpha = 1;
+
+      // a zebra crossing further down the street
+      ctx.globalAlpha = 0.45;
+      const cx0 = Math.round(W * 0.63);
+      for (let s = 0; s < 4; s++) px(cx0 + s * 6, ROAD_TOP + 1, 3, ROAD_BOT - ROAD_TOP - 1, c.muted);
+      ctx.globalAlpha = 1;
+    };
+
+    const drawLamps = (sec: number) => {
+      for (const lx of lamps) {
+        px(lx, BASE - 15, 1, 14, c.strong);
+        px(lx, BASE - 16, 4, 1, c.strong);
+        px(lx + 3, BASE - 15, 1, 1, c.warn);
+        ctx.globalAlpha = 0.1 + 0.03 * Math.sin(sec * 1.6 + lx);
+        px(lx + 1, BASE - 14, 5, 3, c.warn);
+        ctx.globalAlpha = 1;
+      }
+    };
+
+    const drawCar = (x: number, y: number, len: number, small: boolean, dir: 1 | -1, body: string) => {
+      const rect = (ox: number, oy: number, w: number, h: number, col: string) => {
+        if (dir === 1) px(x + ox, y + oy, w, h, col);
+        else px(x + len - ox - w, y + oy, w, h, col);
+      };
+      if (small) {
+        rect(4, 0, 7, 1, body);
+        rect(3, 1, 9, 1, body);
+        rect(4, 1, 2, 1, c.paper);
+        rect(9, 1, 2, 1, c.paper);
+        rect(1, 2, 13, 1, body);
+        rect(0, 3, 15, 2, body);
+        rect(1, 5, 13, 1, body);
+        rect(13, 3, 2, 1, c.warn);        // headlight
+        rect(0, 3, 1, 1, c.danger);      // taillight
+        rect(2, 6, 3, 1, c.muted);
+        rect(10, 6, 3, 1, c.muted);
+      } else {
+        rect(5, 0, 10, 1, body);
+        rect(4, 1, 12, 2, body);
+        rect(5, 1, 3, 2, c.paper);
+        rect(12, 1, 3, 2, c.paper);
+        rect(2, 3, 16, 1, body);
+        rect(0, 4, 20, 2, body);
+        rect(1, 6, 18, 1, body);
+        rect(18, 4, 2, 1, c.warn);        // headlight
+        rect(0, 4, 1, 1, c.danger);      // taillight
+        rect(3, 7, 3, 2, c.muted);
+        rect(13, 7, 3, 2, c.muted);
+        rect(4, 7, 1, 1, c.paper);
+        rect(14, 7, 1, 1, c.paper);
+      }
+    };
+
+    // Each car keeps its own distance travelled, so a tap can speed one up
+    // without moving the rest of the scene. The boost eases out after a moment.
+    let farClock = 0, nearClock = 0;
+    let farBoost = 0, nearBoost = 0;
+
+    const farX = () => W + 45 - ((farClock + 80) % (W + 15 + 90));
+    const nearX = () => ((nearClock + 140) % (W + 20 + 90)) - 20 - 45;
+
+    const advanceCars = (dt: number) => {
+      farClock += dt * 22 * (1 + farBoost * 5);
+      nearClock += dt * 30 * (1 + nearBoost * 5);
+      farBoost = Math.max(0, farBoost - dt / 1.3);
+      nearBoost = Math.max(0, nearBoost - dt / 1.3);
+    };
+
+    // Short motion streaks behind a car while it is boosted.
+    const drawStreaks = (x: number, y: number, len: number, dir: 1 | -1, boost: number) => {
+      if (boost < 0.05) return;
+      ctx.globalAlpha = 0.5 * boost;
+      for (let i = 0; i < 3; i++) {
+        const sx = dir === 1 ? x - 4 - i * 3 : x + len + 3 + i * 3;
+        px(sx, y + 1 + i * 2, 3 + Math.round(boost * 5), 1, c.muted);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const drawCars = () => {
+      const fx = farX(), nx = nearX();
+      // far lane, heading left: a little taxi
+      drawStreaks(fx, 65, 15, -1, farBoost);
+      ctx.globalAlpha = 0.14;
+      px(fx - 4, 67, 4, 2, c.warn);
+      ctx.globalAlpha = 1;
+      drawCar(fx, 65, 15, true, -1, c.warn);
+      // near lane, heading right: a blue hatchback
+      drawStreaks(nx, 71, 20, 1, nearBoost);
+      ctx.globalAlpha = 0.14;
+      px(nx + 20, 74, 5, 3, c.warn);
+      ctx.globalAlpha = 1;
+      drawCar(nx, 71, 20, false, 1, c.accent);
+    };
+
+    const draw = (sec: number) => {
+      ctx.clearRect(0, 0, W, H);
+      drawFar();
+      for (const b of city) drawBuilding(b, sec);
+      drawGround();
+      drawLamps(sec);
+      drawCars();
+    };
+
+    // ── Loop and lifecycle ──────────────────────────────────────────────────
+    let clock = 0;
+    let raf = 0, lastNow = 0, lastDraw = 0, visible = true;
+
+    const frame = (now: number) => {
+      const dt = lastNow ? Math.min(0.08, (now - lastNow) / 1000) : 0.016;
+      lastNow = now;
+      clock += dt;
+      advanceCars(dt);
+      if (now - lastDraw >= 33) {
+        lastDraw = now;
+        draw(clock);
+      }
+      raf = requestAnimationFrame(frame);
+    };
+
+    const startLoop = () => {
+      if (raf || reduceMq.matches || !visible) return;
+      lastNow = 0;
+      lastDraw = 0;
+      raf = requestAnimationFrame(frame);
+    };
+
+    const stopLoop = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    };
+
+    const applyLayout = () => {
+      W = mobileMq.matches ? 180 : 240;
+      cv.width = W;
+      cv.height = H;
+      readColours();
+      city = buildCity(W);
+      far = buildFar(W);
+      grain = buildGrain(W);
+      lamps = findLamps(city);
+      draw(clock);
+    };
+
+    mobileMq.addEventListener('change', applyLayout);
+    reduceMq.addEventListener('change', () => {
+      stopLoop();
+      draw(clock);
+      startLoop();
+    });
+
+    new MutationObserver(() => {
+      readColours();
+      draw(clock);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) startLoop();
+      else stopLoop();
+    }).observe(root);
+
+    const kick = (which: 'far' | 'near' | 'both') => {
+      play('tap');
+      if (reduceMq.matches) {
+        // No loop under reduced motion: nudge the car(s) once instead.
+        if (which !== 'near') farClock += 90;
+        if (which !== 'far') nearClock += 120;
+        draw(clock);
+        return;
+      }
+      if (which !== 'near') farBoost = 1;
+      if (which !== 'far') nearBoost = 1;
+      startLoop();
+    };
+
+    cv.addEventListener('click', (e) => {
+      const r = cv.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const x = ((e.clientX - r.left) / r.width) * W;
+      const y = ((e.clientY - r.top) / r.height) * H;
+      const nx = nearX(), fx = farX();
+      // The near car is drawn last, so test it first.
+      if (x >= nx - 2 && x <= nx + 22 && y >= 69 && y <= 81) kick('near');
+      else if (x >= fx - 2 && x <= fx + 17 && y >= 63 && y <= 74) kick('far');
+    });
+
+    cv.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      kick('both');
+    });
+
+    applyLayout();
+    startLoop();
+  }
+</script>
+
+<style>
+  .art { display: grid; align-items: end; margin: 28px calc(-1 * var(--gutter)) 0; overflow: hidden; }
+  .scene { position: relative; width: 100%; align-self: end; line-height: 0; }
+  canvas { position: relative; display: block; width: 100%; height: auto; image-rendering: pixelated; cursor: pointer; }
+</style>

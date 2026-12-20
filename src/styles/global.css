@@ -1,0 +1,168 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/roboto-mono';
+@import '@fontsource/instrument-serif/400.css';
+
+:root {
+  --paper: #faf9f5;
+  --surface: #ffffff;
+  --ink: #141413;
+  --text: #3d3d3a;
+  --muted: #87867f;
+  --rule: #e8e6dc;
+  --rule-strong: #d1cfc5;
+  --accent: #2f5bff;
+  --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+  --ok: #1f9d55;
+  --warn: #c27c0e;
+  --danger: #d4483b;
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.03), 0 8px 24px -12px rgb(0 0 0 / 0.12);
+
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'Roboto Mono Variable', ui-monospace, monospace;
+  --font-display: 'Inter Variable', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif; /* only for the rd monogram */
+
+  --col: 880px;
+  --gutter: 24px;
+  --radius: 12px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --paper: #141413;
+  --surface: #1c1c1a;
+  --ink: #faf9f5;
+  --text: #b0aea5;
+  --muted: #87867f;
+  --rule: #2a2a27;
+  --rule-strong: #3a3a36;
+  --accent: #7d9bff;
+  --ok: #3ecf7a;
+  --warn: #e6a83a;
+  --danger: #ff6b5e;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.03), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; }
+html { overflow-x: clip; } /* hidden popups and the wide banner must never add sideways scroll */
+body { overflow-x: clip; /* the home hero is wider than the column; never scroll sideways */
+
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.65;
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
+}
+::selection { background: var(--accent); color: #fff; }
+a { color: inherit; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+img { max-width: 100%; display: block; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+h1, h2, h3 { color: var(--ink); font-weight: 500; margin: 0; }
+.display { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.025em; line-height: 1.2; }
+.rd { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.02em; line-height: 1; }
+.mono { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0; }
+.muted { color: var(--muted); }
+
+/* One centred column with hairline rails, like a ruled notebook page. */
+.page {
+  max-width: calc(var(--col) + 2 * var(--gutter));
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+/* Let the content grow so the footer always sits on the bottom edge, never floating. */
+#main { flex: 1 0 auto; }
+.section { padding: 48px var(--gutter); }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; }
+.section-head h2 { font-size: 1.375rem; font-weight: 500; letter-spacing: -0.025em; }
+.section-head .mono { color: var(--muted); }
+.cut { border: 0; border-top: 1.5px dashed var(--rule-strong); margin: 0 var(--gutter); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border: 1px solid var(--rule-strong); border-radius: 999px;
+  background: var(--surface); color: var(--ink); text-decoration: none; font-size: 0.875rem;
+  cursor: pointer; transition: border-color 0.2s, transform 0.2s var(--ease);
+}
+.pill:hover { border-color: var(--ink); transform: translateY(-1px); }
+.pill svg { width: 15px; height: 15px; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--font-mono); font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 2px 8px; border-radius: 999px; border: 1px solid var(--rule-strong); color: var(--muted);
+}
+.badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge[data-tone='ok'] { color: var(--ok); border-color: color-mix(in oklab, var(--ok) 35%, transparent); }
+.badge[data-tone='pilot'] { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 35%, transparent); }
+.badge[data-tone='past'] { color: var(--muted); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 12px; top: -48px; z-index: 100; }
+.skip:focus { top: 12px; }
+
+@media (max-width: 760px) {
+  .section { padding: 40px 16px; }
+  :root { --gutter: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ───────── Phones: the site behaves like an iOS app (≤760px) ─────────
+   System font (SF Pro on Apple devices), iOS system colours, pure black in dark,
+   grouped surfaces, and room at the bottom for the floating tab bar. */
+@media (max-width: 760px) {
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', system-ui, sans-serif;
+    --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter Variable', system-ui, sans-serif;
+    --paper: #f2f2f7; --surface: #ffffff; --ink: #000000; --text: #3c3c43; --muted: #8e8e93;
+    --rule: #e5e5ea; --rule-strong: #d1d1d6; --accent: #007aff; --ok: #34c759; --warn: #ff9f0a; --danger: #ff3b30;
+    --radius: 20px;
+  }
+  :root[data-theme='dark'] {
+    --paper: #000000; --surface: #1c1c1e; --ink: #ffffff; --text: #d1d1d6; --muted: #8e8e93;
+    --rule: #2c2c2e; --rule-strong: #3a3a3c; --accent: #0a84ff; --ok: #30d158; --warn: #ff9f0a; --danger: #ff453a;
+  }
+  body { -webkit-tap-highlight-color: transparent; }
+  .section { padding: 28px 16px; }
+  .section-head { margin-bottom: 12px; }
+  .section-head h2 { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; }
+  .pill { border-radius: 999px; padding: 9px 16px; font-weight: 600; border-color: transparent; background: rgb(127 127 127 / 0.14); }
+  .pill:hover { transform: none; border-color: transparent; }
+  .pill:active { transform: scale(0.97); opacity: 0.8; }
+  .badge { font-family: var(--font-sans); text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 0.75rem; }
+}
+
+/* Page changes are plain navigations (prefetched on hover), with the browser's own
+   cross-document view transition: a quick fade, no JavaScript router. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; animation-timing-function: var(--ease); }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* Small status toast (copying text, and friends). */
+.toast {
+  position: fixed; left: 50%; bottom: 28px; z-index: 80; translate: -50% 0; padding: 7px 14px; border-radius: 999px;
+  background: var(--ink); color: var(--paper); font-size: 0.75rem; box-shadow: var(--shadow);
+  animation: toast-in 0.3s cubic-bezier(0.34, 1.4, 0.64, 1); transition: opacity 0.3s, translate 0.3s;
+}
+.toast.out { opacity: 0; translate: -50% 8px; }
+@keyframes toast-in { from { opacity: 0; translate: -50% 10px; scale: 0.94; } }
+@media (max-width: 760px) { .toast { bottom: calc(104px + env(safe-area-inset-bottom)); } }
+
+/* No visible scrollbars anywhere; the page and inner panels still scroll. */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }

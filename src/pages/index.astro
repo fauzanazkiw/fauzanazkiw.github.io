@@ -1,0 +1,478 @@
+---
+// Home. One 720px column drawn like a ruled page: dotted rails down the sides,
+// a dotted band between sections, serif section names. The quirks:
+//  - the banner is a beach, mountains and a lighthouse in pixels, lit by the real time in WIB;
+//  - the portrait is a 48px pixel picture that re-pixelates under the cursor;
+//  - handwritten notes in the margins (wide screens only);
+//  - the about text opens by cutting along a line, projects in it peek on hover;
+//  - a toy CRM pipeline, a stack you can type on, and a backlog you can throw.
+// Phones get iOS grouped lists and cards (see the 760px block at the bottom).
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource/caveat/latin-500.css';
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Intro from '../components/Intro.svelte';
+import Pixel from '../components/Pixel.astro';
+import Skyline from '../components/Skyline.astro';
+import Backlog from '../components/Backlog.svelte';
+import Clock from '../components/Clock.svelte';
+import CopyEmail from '../components/CopyEmail.svelte';
+import Questions from '../components/Questions.svelte';
+import Heist from '../components/Heist.svelte';
+import OnCall from '../components/OnCall.svelte';
+import ExperienceToggle from '../components/ExperienceToggle.svelte';
+import GitHubGraph from '../components/GitHubGraph.astro';
+import StackKeys from '../components/bento/StackKeys.svelte';
+import Brand from '../components/Brand.astro';
+import Icon from '../components/Icon.astro';
+import Peek from '../components/Peek.svelte';
+import { profile, links, questions, experience, statusLabel, stackIcons, education, certifications } from '../data/site';
+import { href } from '../lib/base';
+
+const work = (await getCollection('work')).sort((a, b) => a.data.order - b.data.order);
+const hasYear = (years: string) => /\d{4}/.test(years);
+const year = (y: string) => (y.match(/\d{4}/g) ?? []).join('–').replace(/^(\d{4})–\1$/, '$1') || '—';
+const P = Object.fromEntries(work.map((w) => [w.id, {
+  href: href('/work/' + w.id), title: w.data.title, area: w.data.area, years: year(w.data.years),
+  status: statusLabel[w.data.status].text, tone: statusLabel[w.data.status].tone,
+  summary: w.data.summary, stats: w.data.stats,
+}]));
+const hash = (id: string) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(16).padStart(8, '0').slice(0, 7); };
+// Git decoration for the projects log: which commits sit on a side branch.
+const sideBranch = new Set(['rag-whatsapp-chatbot', 'bookshelf-api']);
+const social = links.filter((l) => l.brand);
+const keys = stackIcons.map((s) => ({ label: s.label, icon: s.icon }));
+---
+<Base page="home" faq={questions}>
+  <Intro slot="intro" client:load name={profile.name} />
+
+  <section class="hero" id="top">
+    <div class="stage">
+      <Skyline />
+      <p class="note n-sky" aria-hidden="true">the sky follows<br />WIB time.<br />click it to skip ahead.<svg viewBox="0 0 60 40" width="46" height="31" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M56 6C40 4 18 10 6 32"/><path d="M5 20l1 12 11-5"/></svg></p>
+    </div>
+    <div class="identity">
+      <button class="avatar" type="button" data-avatar data-cursor="change me" data-sound="toggle" aria-label="Change the portrait colours"><Pixel class="portrait" /></button>
+      <p class="note n-me" aria-hidden="true">me, at 48 pixels.<svg viewBox="0 0 60 40" width="46" height="31" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M56 6C40 4 18 10 6 32"/><path d="M5 20l1 12 11-5"/></svg></p>
+      <p class="eyebrow"><span class="mono">@{profile.handle}</span><span class="sep">/</span><Icon name="pin" />{profile.city}<span class="sep dt">·</span><span class="when"><Icon name="clock" /><Clock client:load variant="hero" /></span></p>
+    </div>
+    <h1>
+      <span class="ln">I'm Azki. I build Backend with Go and Laravel,</span>{' '}
+      <span class="ln">design PostgreSQL schemas and ship with Docker,</span>{' '}
+      <em class="ln">and automate workflows with GitHub Actions CI/CD.</em>
+    </h1>
+    <p class="sub">{profile.title} · <a href={profile.company.url} target="_blank" rel="noopener">{profile.company.name}</a> <span class="nw">· {profile.city}</span> <span class="nw">· {work.length} projects</span></p>
+    <div class="cta">
+      <CopyEmail client:load email={profile.email} big />
+      <a class="pill" href={href('/resume.pdf')} data-sound="tap" data-resume><Icon name="file" />Resume</a>
+      <span class="soc">{social.map((l) => <a class="icon" href={l.href} target="_blank" rel="noopener me" aria-label={l.label} data-sound="tap"><Brand name={l.brand!} mono size={16} /></a>)}</span>
+    </div>
+  </section>
+  <div class="band" aria-hidden="true"></div>
+  <section class="sec" aria-labelledby="h-about">
+    <header class="head"><h2 id="h-about">about</h2><span class="mono side">hover the underlined bits</span></header>
+    <div class="body about">
+      <div class="story">
+        <p class="tagline">{profile.tagline}</p>
+        <p class="lede">I'm a Computer Science graduate from {education.school}. During my internship at {experience.company} I built the <span class="nw">(<Peek client:visible {...P['pilih-jurusan-api']}>Pilih Jurusan REST API</Peek>),</span> then went deeper into Go with the <Peek client:visible {...P['backend-finance-api']}>Backend Finance API</Peek> and my final-year research, a <Peek client:visible {...P['rag-whatsapp-chatbot']}>RAG-based WhatsApp chatbot</Peek> built with n8n. Earlier I finished the <Peek client:visible {...P['bookshelf-api']}>Bookshelf API</Peek> in Dicoding's backend class. I care about data that stays correct, access control, and deployments nobody has to hold their breath for.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="band" aria-hidden="true"></div>
+
+  <section class="sec" id="work" aria-labelledby="h-work">
+    <header class="head"><h2 id="h-work">projects</h2><span class="mono side">$ git log --graph --oneline · {work.length} commits</span></header>
+    <div class="body projects">
+      <div class="log">
+        {work.map((w, i) => (
+          <div class:list={['commit', { branch: sideBranch.has(w.id), open: i === 0 }]}>
+            <button type="button" class="row" aria-expanded={i === 0 ? 'true' : 'false'} aria-controls={'diff-' + w.id} data-sound="tap" data-cursor="diff">
+              <span class="node" data-tone={statusLabel[w.data.status].tone} aria-hidden="true"></span>
+              <span class="hash mono">{hash(w.id)}</span>
+              <span class="ttl">{w.data.title}</span>
+              {i === 0 && <span class="ref mono">HEAD → main</span>}
+              <span class="badge" data-tone={statusLabel[w.data.status].tone} title={statusLabel[w.data.status].text}>{statusLabel[w.data.status].short ?? statusLabel[w.data.status].text}</span>
+              <span class="when mono">{w.data.area}{hasYear(w.data.years) && ' · ' + year(w.data.years)}</span>
+              <span class="chev" aria-hidden="true"></span>
+            </button>
+            <div class="fold" id={'diff-' + w.id} inert={i !== 0}>
+              <div class="diff">
+                <p class="meta mono"><span>commit {hash(w.id)}</span><span>role: {w.data.role}</span>{hasYear(w.data.years) && <span>date: {w.data.years}</span>}</p>
+                <p class="cs">{w.data.summary}</p>
+                {w.data.stats.length > 0 && (
+                  <div class="plus mono">
+                    <p class="hunk">@@ -0,0 +1,{Math.min(3, w.data.stats.length)} @@ <span>results</span></p>
+                    <ul>{w.data.stats.slice(0, 3).map((s) => <li><span class="sg" aria-hidden="true">+</span><b>{s.value}</b><span class="lb">{s.label}</span></li>)}</ul>
+                  </div>
+                )}
+                <div class="card-foot">
+                  <ul class="tags">{w.data.stack.slice(0, 6).map((t) => <li class="mono">{t}</li>)}</ul>
+                  <a class="go mono" href={href('/work/' + w.id)} data-sound="tap" data-cursor="open">read the case study ↗</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+        <p class="keys mono" aria-hidden="true"><kbd>j</kbd><kbd>k</kbd> move · <kbd>enter</kbd> open</p>
+        <p class="root mono" aria-hidden="true"><span class="node first"></span>2022 · initial commit: started Computer Science at Universitas Putra Bangsa</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="band" aria-hidden="true"></div>
+
+  <section class="sec" id="experience" aria-labelledby="h-exp">
+    <header class="head"><h2 id="h-exp">experience</h2><span class="mono side">{experience.dates} · internship</span></header>
+    <div class="body"><ExperienceToggle client:visible {...experience} /></div>
+    <div class="rule" aria-hidden="true"></div>
+    <div class="body" id="activity"><GitHubGraph user={profile.github} /></div>
+  </section>
+
+  <div class="band" aria-hidden="true"></div>
+
+  <section class="sec" id="education" aria-labelledby="h-edu">
+    <header class="head"><h2 id="h-edu">education</h2><span class="mono side">and training</span></header>
+    <div class="body">
+      <div class="edu">
+        <div class="edu-head"><h3>{education.school}</h3><span class="mono muted">{education.years}</span></div>
+        <p class="mono muted">{education.degree} · GPA {education.cgpa}/4.00</p>
+      </div>
+      <ul class="certs">
+        {certifications.map((c) => (
+          <li>
+            <div class="cert-head"><h3>{c.name}</h3><span class="mono muted">{c.date}</span></div>
+            <p class="mono muted">{c.issuer}</p>
+            <p class="cert-note">{c.note}{c.href && <a href={c.href} target="_blank" rel="noopener"> ↗</a>}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <div class="band" aria-hidden="true"></div>
+
+  <section class="sec" id="ask" aria-labelledby="h-ask">
+    <header class="head"><h2 id="h-ask">before you hire me</h2><span class="mono side">go on, ask</span></header>
+    <div class="body"><Questions client:visible questions={questions} /></div>
+    <div class="rule" aria-hidden="true"></div>
+    <div class="body" id="stack"><StackKeys client:visible items={keys} /></div>
+  </section>
+
+  <div class="band" aria-hidden="true"></div>
+
+  <section class="sec" id="pipeline" aria-labelledby="h-play">
+    <header class="head"><h2 id="h-play">take my pager</h2><span class="mono side">two small games written for this page</span></header>
+    <div class="body toys">
+      <p class="note n-play" aria-hidden="true">30 seconds.<br />keep it green.<svg viewBox="0 0 60 40" width="46" height="31" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M56 6C40 4 18 10 6 32"/><path d="M5 20l1 12 11-5"/></svg></p>
+      <div class="views mono" role="radiogroup" aria-label="Which game">
+        <input type="radio" name="toy" id="toy-oncall" checked /><label for="toy-oncall" data-sound="toggle">on call</label>
+        <input type="radio" name="toy" id="toy-heist" /><label for="toy-heist" data-sound="toggle">break in</label>
+      </div>
+      <div class="toy t-oncall"><OnCall client:visible /></div>
+      <div class="toy t-heist"><Heist client:visible /></div>
+    </div>
+  </section>
+
+  <div class="band" aria-hidden="true"></div>
+
+  <section class="sec" id="contact" aria-labelledby="h-hi">
+    <header class="head"><h2 id="h-hi">say hi</h2><span class="mono side">{profile.workModes}</span></header>
+    <div class="body contact">
+      <p class="statement">Hiring for a backend role, or building something Software{' '}<em>I'd like to hear about it.</em></p>
+      <div class="cta">
+        <CopyEmail client:visible email={profile.email} big />
+        <a class="pill" href={links.find((l) => l.label === 'LinkedIn')!.href} target="_blank" rel="noopener" data-sound="tap"><Brand name="linkedin" mono size={14} />LinkedIn</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="band" aria-hidden="true"></div>
+
+  <section class="sec" aria-labelledby="h-backlog">
+    <header class="head"><h2 id="h-backlog">the backlog</h2><span class="mono side">everything I'll get to "later"</span></header>
+    <div class="body pile-body"><Backlog client:visible /></div>
+  </section>
+
+  <!-- The yellow taxi from the banner, driving down the right rail as you scroll. Click it to go back up. -->
+  <button class="taxi" type="button" data-taxi aria-label="Back to top" data-cursor="taxi!" data-sound="toggle">
+    <svg viewBox="0 0 9 16" width="18" height="32" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="1" y="1" width="7" height="14" fill="#f5c518" /><rect x="2" y="4" width="5" height="3" fill="#1b1b1b" /><rect x="2" y="10" width="5" height="2" fill="#1b1b1b" />
+      <rect x="0" y="3" width="1" height="3" fill="#1b1b1b" /><rect x="8" y="3" width="1" height="3" fill="#1b1b1b" /><rect x="0" y="10" width="1" height="3" fill="#1b1b1b" /><rect x="8" y="10" width="1" height="3" fill="#1b1b1b" />
+      <rect x="3" y="8" width="3" height="1" fill="#1b1b1b" /><rect x="2" y="15" width="1" height="1" fill="#ff5a4e" /><rect x="6" y="15" width="1" height="1" fill="#ff5a4e" /><rect x="2" y="0" width="1" height="1" fill="#fff6c9" /><rect x="6" y="0" width="1" height="1" fill="#fff6c9" />
+    </svg>
+  </button>
+  <script>
+    const taxi = document.querySelector<HTMLElement>('[data-taxi]');
+    if (taxi) {
+      let last = scrollY, raf = 0;
+      const place = () => {
+        raf = 0;
+        const max = document.documentElement.scrollHeight - innerHeight;
+        const p = max > 0 ? Math.min(1, scrollY / max) : 0;
+        taxi.style.setProperty('--y', `${90 + p * (innerHeight - 200)}px`);
+        if (scrollY !== last) taxi.classList.toggle('up', scrollY < last); // headlights lead the way
+        taxi.classList.toggle('show', scrollY > 240);
+        last = scrollY;
+      };
+      addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(place); }, { passive: true });
+      addEventListener('resize', place);
+      taxi.addEventListener('click', () => document.querySelector<HTMLAnchorElement>('a[href="#top"]')?.click() ?? scrollTo({ top: 0, behavior: 'smooth' }));
+      place();
+    }
+  </script>
+  <script>
+    // Click the portrait to cycle its palette: colour, handheld green, newsprint, night.
+    const av = document.querySelector<HTMLElement>('[data-avatar]');
+    const LOOKS = ['', 'gb', 'ink', 'night'];
+    let look = 0;
+    try { look = Math.max(0, LOOKS.indexOf(sessionStorage.getItem('rd:look') ?? '')); } catch {}
+    if (av) {
+      av.dataset.look = LOOKS[look];
+      av.addEventListener('click', () => { look = (look + 1) % LOOKS.length; av.dataset.look = LOOKS[look]; try { sessionStorage.setItem('rd:look', LOOKS[look]); } catch {} });
+    }
+  </script>
+  <script>
+    // Projects log: one commit open at a time. Opening one closes the other with the same
+    // animation, and the page scrolls by exactly as much as the content above moved, so the
+    // row you clicked stays under your cursor. j / k move between rows.
+    const log = document.querySelector<HTMLElement>('.log');
+    if (log) {
+      const rows = [...log.querySelectorAll<HTMLButtonElement>('.row')];
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const set = (row: HTMLButtonElement, open: boolean) => {
+        row.setAttribute('aria-expanded', String(open));
+        row.parentElement!.classList.toggle('open', open);
+        (row.nextElementSibling as HTMLElement).inert = !open;
+      };
+      for (const row of rows) row.addEventListener('click', () => {
+        const opening = row.getAttribute('aria-expanded') !== 'true';
+        const top = row.getBoundingClientRect().top;
+        for (const r of rows) if (r !== row) set(r, false);
+        set(row, opening);
+        // Hold the clicked row where it is while the heights animate.
+        const until = performance.now() + (still ? 50 : 420);
+        const pin = () => {
+          const drift = row.getBoundingClientRect().top - top;
+          if (Math.abs(drift) > 0.5) scrollBy({ top: drift, behavior: 'instant' });
+          if (performance.now() < until) requestAnimationFrame(pin);
+        };
+        requestAnimationFrame(pin);
+      });
+      let inside = false;
+      log.addEventListener('pointerenter', () => (inside = true));
+      log.addEventListener('pointerleave', () => (inside = false));
+      document.addEventListener('keydown', (e) => {
+        const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+        if ((!inside && at < 0) || e.metaKey || e.ctrlKey || e.altKey || (e.key !== 'j' && e.key !== 'k')) return;
+        e.preventDefault();
+        const from = at >= 0 ? at : Math.max(0, rows.findIndex((r) => r.getAttribute('aria-expanded') === 'true'));
+        rows[Math.max(0, Math.min(rows.length - 1, from + (e.key === 'j' ? 1 : -1)))].focus({ preventScroll: false });
+      });
+    }
+  </script>
+</Base>
+
+<style>
+  /* The ruled page: dotted rails at the column edges, lines that run the full window width. */
+  :global(.page) { border-inline: 1px dotted var(--rule-strong); }
+  .band, .head, .rule, .stage { position: relative; }
+  .band::before, .band::after, .head::after, .rule::before, .stage::after {
+    content: ''; position: absolute; left: 50%; width: 100vw; translate: -50% 0; border-top: 1px dotted var(--rule-strong); pointer-events: none;
+  }
+  .band { height: 38px; background: radial-gradient(circle, var(--rule-strong) 0.9px, transparent 1.1px) 3px 3px / 8px 8px; }
+  .band::before { top: 0; } .band::after, .head::after, .stage::after { bottom: 0; }
+  .rule { height: 0; } .rule::before { top: 0; }
+
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 34px var(--gutter) 24px; }
+  .head h2 { font-family: var(--font-serif); font-weight: 400; font-size: 2.125rem; line-height: 1; letter-spacing: -0.015em; color: var(--ink); }
+  .side { font-size: 0.6875rem; color: var(--muted); text-align: right; }
+  .body { position: relative; padding: 44px var(--gutter) 88px; }
+  em { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; color: var(--text); font-size: 1.1em; }
+
+  /* Handwritten margin notes, only where there is a margin to write in. */
+  .note { display: none; }
+  @media (min-width: 1400px) {
+    .note { display: block; position: absolute; margin: 0; width: 190px; font-family: 'Caveat', cursive; font-weight: 500; font-size: 1.375rem; line-height: 1.1; color: var(--muted); pointer-events: none; }
+    .note svg { display: block; margin-top: 6px; }
+    .n-sky { left: calc(100% + 30px); top: 34px; rotate: -4deg; }
+    .n-me { right: calc(100% + 26px); top: 6px; text-align: right; rotate: 3deg; }
+    .n-me svg { margin-left: auto; scale: -1 1; }
+    .n-play { right: calc(100% + 26px); top: 96px; text-align: right; rotate: -3deg; }
+    .n-play svg { margin-left: auto; scale: -1 1; }
+  }
+
+  .taxi {
+    position: fixed; z-index: 30; left: calc(50% + (var(--col) + 2 * var(--gutter)) / 2 - 9px); top: 0; translate: 0 var(--y, 90px);
+    display: none; padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; opacity: 0;
+    transition: opacity 0.3s, translate 0.25s linear;
+  }
+  .taxi svg { rotate: 180deg; transition: rotate 0.35s var(--ease); } /* drawn nose-up; it drives down the page */
+  .taxi:global(.up) svg { rotate: 0deg; }
+  .taxi:global(.show) { opacity: 1; }
+  @media (min-width: 1000px) { .taxi { display: block; } }
+
+  /* Hero: banner, portrait tile sitting on its edge, then the statement. */
+  .hero { position: relative; padding: 60px 0 80px; }
+  .identity { position: relative; display: flex; align-items: flex-end; gap: 20px; padding: 0 var(--gutter); margin-top: -52px; pointer-events: none; }
+  .identity > * { pointer-events: auto; } /* the row overlaps the banner; only its contents should catch clicks */
+  .avatar {
+    position: relative; flex: none; width: 124px; height: 124px; padding: 0; border-radius: 26px; overflow: hidden; cursor: pointer;
+    background: #fff; border: 1px solid var(--rule-strong); box-shadow: 0 0 0 5px var(--paper), var(--shadow);
+    rotate: -3deg; transition: rotate 0.4s var(--ease), scale 0.4s var(--ease);
+  }
+  .avatar:hover { rotate: 0deg; scale: 1.04; }
+  .avatar:active { scale: 0.97; }
+  .avatar :global(.portrait) { --pw: 100%; }
+  /* Scanlines over the picture, like an old screen. */
+  .avatar::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.16; background: repeating-linear-gradient(rgb(18 16 16) 0 1px, transparent 1px 3px); transition: opacity 0.2s; }
+  .avatar:hover::after { opacity: 0.3; }
+  .avatar :global(img), .avatar :global(canvas) { transition: filter 0.25s; }
+  .avatar[data-look='gb'] :global(:is(img, canvas)) { filter: grayscale(1) contrast(1.15) sepia(1) hue-rotate(50deg) saturate(2.2) brightness(0.92); }
+  .avatar[data-look='ink'] :global(:is(img, canvas)) { filter: grayscale(1) contrast(1.6); }
+  .avatar[data-look='night'] :global(:is(img, canvas)) { filter: invert(1) hue-rotate(180deg) saturate(1.3); }
+  .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 0.8125rem; margin: 0 0 8px; }
+  .eyebrow .mono { font-size: 0.75rem; }
+  .eyebrow :global(svg) { width: 14px; height: 14px; }
+  .sep { margin: 0 2px; opacity: 0.4; }
+  .when { display: inline-flex; align-items: center; gap: 6px; }
+  h1 { margin: 30px var(--gutter) 0; font-size: clamp(1.75rem, 4vw, 2.375rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1.08; }
+  /* Fixed line breaks on wide screens, so the heading is three lines in any font and nothing jumps when the web fonts arrive. */
+  @media (min-width: 761px) { .ln { display: block; white-space: nowrap; } h1 em { line-height: 0.98; } }
+  .sub { margin: 18px var(--gutter) 0; color: var(--text); font-size: 0.9375rem; }
+  .sub a { color: var(--ink); text-decoration-color: var(--rule-strong); }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
+  .hero .cta { padding: 0 var(--gutter); }
+  .soc { display: contents; }
+  .icon { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--text); border: 1px solid var(--rule); transition: color 0.15s, border-color 0.15s; }
+  .icon:hover { color: var(--ink); border-color: var(--rule-strong); }
+
+  /* About: the one-liner, then the paragraph with its project peeks. */
+  .tagline { margin: 0 0 20px; max-width: 24ch; font-size: 2rem; font-weight: 600; letter-spacing: -0.035em; line-height: 1.15; color: var(--ink); }
+  .nw { white-space: nowrap; }
+  .lede { margin: 0; max-width: 62ch; font-size: 1.125rem; line-height: 1.75; color: var(--text); }
+
+  .edu { display: grid; gap: 4px; padding: 4px 0 0; }
+  .edu-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+  .edu h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; color: var(--ink); }
+  .edu p { margin: 0; }
+  .certs { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 16px; }
+  .certs li { padding-top: 16px; border-top: 1px solid var(--rule); }
+  .cert-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+  .cert-head h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--ink); }
+  .certs p { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.55; }
+  .cert-note { color: var(--text); }
+  .certs a { color: var(--accent); }
+
+  .card-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .tags { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+  .tags li { font-size: 0.6875rem; padding: 1px 7px; border-radius: 6px; background: var(--rule); color: var(--text); }
+
+  /* A small two-way switch (which game). Radios, so it works without script. */
+  .views { display: inline-flex; gap: 14px; margin-bottom: 18px; font-size: 0.75rem; }
+  .views input { position: absolute; opacity: 0; pointer-events: none; }
+  .views label { position: relative; padding: 2px 0; color: var(--muted); cursor: pointer; transition: color 0.2s; }
+  .views label::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 1.5px; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform 0.3s var(--ease); }
+  .views input:checked + label { color: var(--ink); } .views input:checked + label::after { transform: scaleX(1); }
+  .views input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .toys .t-heist, .toys:has(#toy-heist:checked) .t-oncall { display: none; }
+  .toys:has(#toy-heist:checked) .t-heist { display: block; }
+
+  /* Projects as a commit history: a line down the left, one node per project, the diff opens underneath. */
+  .log { position: relative; padding-left: 46px; display: flex; flex-direction: column; }
+  .log::before { content: ''; position: absolute; left: 6.5px; top: 14px; bottom: 12px; width: 1px; background: var(--rule-strong); }
+  .commit { position: relative; border-bottom: 1px solid var(--rule); }
+  .row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; width: 100%; padding: 14px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  /* The diff folds with a grid row going from 0fr to 1fr, so opening and closing both animate. */
+  .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.38s var(--ease); }
+  .commit.open .fold { grid-template-rows: 1fr; }
+  .fold > .diff { min-height: 0; overflow: hidden; opacity: 0; transition: opacity 0.25s; }
+  .commit.open .fold > .diff { opacity: 1; transition-delay: 0.08s; }
+  .chev { flex: none; width: 7px; height: 7px; margin: 0 4px 3px 2px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); rotate: 45deg; transition: rotate 0.3s var(--ease), margin 0.3s var(--ease); }
+  .commit.open .chev { rotate: 225deg; margin-bottom: -3px; }
+  .node { position: absolute; left: -46px; width: 14px; height: 14px; border-radius: 50%; background: var(--paper); border: 2px solid var(--muted); transition: scale 0.25s var(--ease), background 0.2s; }
+  .commit .node { top: 17px; }
+  .node[data-tone='ok'] { border-color: var(--ok); } .node[data-tone='pilot'] { border-color: var(--accent); }
+  .commit.open .node, .row:hover .node { scale: 1.25; }
+  .commit.open .node[data-tone='ok'] { background: var(--ok); } .commit.open .node[data-tone='pilot'] { background: var(--accent); } .commit.open .node[data-tone='past'] { background: var(--muted); }
+  .hash { font-size: 0.6875rem; color: var(--warn); }
+  .ttl { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); transition: translate 0.25s var(--ease); }
+  .row:hover .ttl { translate: 3px 0; }
+  .ref { font-size: 0.625rem; padding: 1px 7px; border-radius: 5px; color: var(--accent); background: color-mix(in oklab, var(--accent) 14%, transparent); }
+  .commit .badge { font-size: 0.625rem; white-space: nowrap; }
+  .commit .when { margin-left: auto; font-size: 0.6875rem; color: var(--muted); }
+  .diff { display: grid; gap: 12px; }
+  .diff > :first-child { margin-top: 2px; } .diff > :last-child { margin-bottom: 22px; }
+  .diff .cs { margin: 0; max-width: 60ch; font-size: 0.9375rem; line-height: 1.6; color: var(--text); }
+  /* Results as an added hunk in a diff: hunk header, then one + line per number. */
+  .plus { max-width: 60ch; border-radius: 10px; overflow: hidden; font-size: 0.75rem; border: 1px solid color-mix(in oklab, var(--ok) 24%, transparent); background: color-mix(in oklab, var(--ok) 5%, transparent); }
+  .hunk { margin: 0; padding: 6px 12px; font-size: 0.6875rem; color: var(--accent); background: color-mix(in oklab, var(--accent) 8%, transparent); border-bottom: 1px solid color-mix(in oklab, var(--ok) 18%, transparent); }
+  .hunk span { color: var(--muted); }
+  .plus ul { list-style: none; margin: 0; padding: 6px 0; display: grid; grid-template-columns: auto auto minmax(0, 1fr); line-height: 1.5; }
+  .plus li { display: contents; }
+  .plus .sg { padding: 4px 10px 4px 12px; color: var(--ok); opacity: 0.7; user-select: none; }
+  .plus b { padding: 4px 18px 4px 0; color: var(--ok); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .plus .lb { padding: 4px 12px 4px 0; color: var(--text); }
+  .go { flex: none; font-size: 0.75rem; color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+  .go:hover { text-decoration-color: currentColor; }
+  .root { position: relative; margin: 0; padding: 14px 0 0; font-size: 0.6875rem; color: var(--muted); }
+  .root .node { top: 15px; width: 10px; height: 10px; left: -44px; background: var(--muted); }
+  /* A commit on a side branch: the line loops out from main, through the node, and back. */
+  .commit.branch::before { content: ''; position: absolute; left: -39.5px; top: 4px; width: 18px; height: 40px; border: 1px solid var(--rule-strong); border-left: 0; border-radius: 0 12px 12px 0; }
+  .commit.branch .node { left: -28px; }
+  .ref.tag { color: var(--warn); background: color-mix(in oklab, var(--warn) 14%, transparent); }
+  .meta { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 0.6875rem; color: var(--muted); }
+  .keys { position: absolute; right: 0; top: -38px; margin: 0; font-size: 0.6875rem; color: var(--muted); }
+  .keys kbd { font-family: inherit; font-size: 0.625rem; border: 1px solid var(--rule-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin-right: 3px; }
+  .row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  @media (hover: none) { .keys { display: none; } }
+
+  #ask .body :global(h2), #ask .body :global(h2 + p) { display: none; }
+  #stack :global(.top .k) { letter-spacing: 0.12em; font-weight: 500; }
+
+  .contact { display: grid; gap: 4px; }
+  .statement { margin: 0; font-size: 2.125rem; font-weight: 600; letter-spacing: -0.035em; line-height: 1.15; color: var(--ink); max-width: 24ch; }
+  .pile-body { padding-top: 22px; padding-bottom: 0; }
+
+  /* Phones: iOS grouped lists and cards, system font and colours come from global.css. */
+  @media (max-width: 760px) {
+    :global(.page) { border-inline: 0; }
+    .hero { padding: 0 0 44px; }
+    .identity { flex-direction: column; align-items: flex-start; gap: 14px; margin-top: -44px; }
+    .avatar { width: 104px; height: 104px; border-radius: 22px; }
+    /* The clock fills in after load; give it its own line from the start so nothing below moves. */
+    .eyebrow .when { flex-basis: 100%; }
+    .dt { display: none; }
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.035em; margin-top: 18px; }
+    .sub { color: var(--muted); }
+    .hero .cta :global(.copy.pill) { background: var(--accent); color: #fff; border: 0; }
+    .icon { border: 0; background: rgb(127 127 127 / 0.14); color: var(--ink); }
+    .soc { display: flex; flex-basis: 100%; gap: 8px; }
+    .head { padding: 24px var(--gutter) 16px; }
+    .head h2 { font-size: 1.875rem; }
+    .side { display: none; }
+    .row { gap: 6px 10px; }
+    .hash { order: 0; } .ttl { order: 1; flex: 1 1 0; min-width: 0; }
+    .chev { order: 2; align-self: center; margin: 0 6px 3px 0; }
+    .commit.open .chev { margin-bottom: -3px; }
+    .row::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
+    .ref, .commit .badge { order: 4; }
+    .commit .when { order: 5; margin-left: 0; flex-basis: 100%; }
+    .body { padding: 26px var(--gutter) 52px; }
+    .log { padding-left: 40px; } .node { left: -40px; } .commit.branch::before { left: -33.5px; } .commit.branch .node { left: -22px; } .root .node { left: -38px; }
+    .tagline { font-size: 1.5rem; }
+    .lede { font-size: 1.0625rem; }
+    .band { height: 22px; }
+
+    .card-foot { flex-direction: column; align-items: flex-start; }
+    .plus ul { grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
+    .plus b { padding: 6px 12px 0 0; }
+    .plus .sg { padding: 6px 10px 0 12px; }
+    .plus .lb { grid-column: 2; padding: 0 12px 6px 0; color: var(--muted); }
+
+    .contact .cta { display: grid; grid-template-columns: 1fr; }
+    .contact .cta > :global(*) { justify-content: center; }
+    .contact .cta :global(.copy.pill) { width: 100%; text-align: center; }
+    .statement { font-size: 1.5rem; font-weight: 700; }
+  }
+</style>

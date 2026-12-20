@@ -1,0 +1,174 @@
+---
+import { profile, links, education, stack, statusLabel } from '../data/site';
+import { absolute, baseUrl, href, SITE } from '../lib/base';
+import type { FaqItem, VideoMeta, WorkMeta } from '../lib/types';
+
+interface Props {
+  noindex?: boolean;
+  title: string;
+  description: string;
+  page?: 'home' | 'work';
+  work?: WorkMeta;
+  faq?: FaqItem[];
+  // Optional og:video. Nothing passes this yet. A short screen recording can be
+  // added at public/og/home.mp4 and passed as
+  // video={{ url: '/og/home.mp4', type: 'video/mp4', width: 1280, height: 720 }}.
+  video?: VideoMeta;
+}
+
+const { title, description, page = 'home', work, faq, video, noindex = false } = Astro.props;
+const site = Astro.site ?? new URL(SITE + '/');
+const canonical = new URL(Astro.url.pathname, site); // pathname already carries the base
+const w = page === 'work' ? work : undefined;
+// The tab title is the handle; link previews keep the full name so people know whose card it is.
+const shareTitle = w ? `${w.title} · ${profile.name}` : profile.name;
+
+const ogImage = absolute(w ? `/og/work/${w.slug}.png` : '/og/home.png', site);
+const ogAlt = w
+  ? `Case study: ${w.title}. ${w.summary}`
+  : `${profile.name}, ${profile.title}. ${profile.tagline}`;
+const videoUrl = video ? absolute(video.url, site) : undefined;
+// Google Search Console ownership token. It is public by design (it sits in the page head).
+const googleVerification = import.meta.env.PUBLIC_GOOGLE_SITE_VERIFICATION || 'qeFf1D_NOUA_-Yu_8zGYyd8r-TqNO86QEDq55LxWVqE';
+
+const homeUrl = baseUrl(site);
+const personId = `${homeUrl}#person`;
+const websiteId = `${homeUrl}#website`;
+const bio = profile.bio;
+
+// JSON-LD. Built only from site.ts and career-facts.md.
+const person = {
+  '@type': 'Person',
+  '@id': personId,
+  name: profile.name,
+  alternateName: profile.handle,
+  jobTitle: profile.title,
+  description: bio,
+  url: homeUrl,
+  image: absolute('/og/home.png', site),
+  email: `mailto:${profile.email}`,
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'Kebumen',
+    addressRegion: 'Central Java',
+    addressCountry: 'ID',
+  },
+  alumniOf: { '@type': 'CollegeOrUniversity', name: education.school },
+  sameAs: links.filter((l) => l.brand).map((l) => l.href),
+  knowsAbout: stack,
+};
+
+const website = {
+  '@type': 'WebSite',
+  '@id': websiteId,
+  name: profile.name,
+  url: homeUrl,
+  inLanguage: 'en',
+  publisher: { '@id': personId },
+};
+
+const graph: Record<string, unknown>[] = [person, website];
+
+if (w) {
+  const appLike = w.status === 'pilot' || w.status === 'released';
+  graph.push({
+    '@type': appLike ? 'SoftwareApplication' : 'CreativeWork',
+    ...(appLike ? { applicationCategory: 'BusinessApplication' } : {}),
+    '@id': `${canonical.href}#work`,
+    name: w.title,
+    description: w.summary,
+    url: canonical.href,
+    author: { '@id': personId },
+    creativeWorkStatus: statusLabel[w.status].text,
+    keywords: w.stack,
+    image: ogImage,
+  });
+  graph.push({
+    '@type': 'BreadcrumbList',
+    '@id': `${canonical.href}#breadcrumb`,
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: homeUrl },
+      { '@type': 'ListItem', position: 2, name: 'Work', item: `${homeUrl}#work` },
+      { '@type': 'ListItem', position: 3, name: w.title, item: canonical.href },
+    ],
+  });
+} else {
+  graph.push({
+    '@type': 'ProfilePage',
+    '@id': `${homeUrl}#profilepage`,
+    url: homeUrl,
+    name: title,
+    description,
+    isPartOf: { '@id': websiteId },
+    mainEntity: { '@id': personId },
+    dateModified: new Date().toISOString(),
+  });
+  if (faq?.length) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${homeUrl}#faq`,
+      mainEntity: faq.map(({ q, a }) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
+    });
+  }
+}
+
+// Escape "<" so no string in the data can close the script tag early.
+const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
+---
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonical.href} />
+<meta name="robots" content={noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large, max-snippet:-1"} />
+<meta name="author" content={profile.name} />
+{googleVerification && <meta name="google-site-verification" content={googleVerification} />}
+
+<meta property="og:site_name" content={profile.name} />
+<meta property="og:locale" content="en_US" />
+<meta property="og:type" content={w ? 'article' : 'profile'} />
+<meta property="og:url" content={canonical.href} />
+<meta property="og:title" content={shareTitle} />
+<meta property="og:description" content={description} />
+<meta property="og:image" content={ogImage} />
+<meta property="og:image:secure_url" content={ogImage} />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={ogAlt} />
+{!w && <meta property="profile:first_name" content="Azki Fauzan" />}
+{!w && <meta property="profile:last_name" content="Firdaus" />}
+{!w && <meta property="profile:username" content={profile.handle} />}
+{w && <meta property="article:author" content={homeUrl} />}
+{w && <meta property="article:section" content="Case study" />}
+{videoUrl && <meta property="og:video" content={videoUrl} />}
+{videoUrl && <meta property="og:video:secure_url" content={videoUrl} />}
+{video && <meta property="og:video:type" content={video.type} />}
+{video && <meta property="og:video:width" content={String(video.width)} />}
+{video && <meta property="og:video:height" content={String(video.height)} />}
+
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={shareTitle} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={ogImage} />
+<meta name="twitter:image:alt" content={ogAlt} />
+
+<link rel="icon" href={href('/favicon.svg')} type="image/svg+xml" />
+<link rel="icon" href={href('/favicon-32.png')} sizes="32x32" type="image/png" />
+<link rel="apple-touch-icon" href={href('/apple-touch-icon.png')} />
+<link rel="manifest" href={href('/site.webmanifest')} />
+<meta name="theme-color" content="#000000" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content={profile.handle} />
+<meta name="color-scheme" content="light dark" />
+
+<link rel="alternate" type="text/plain" href={href('/llms.txt')} title={`${profile.name}, as plain text for AI assistants`} />
+<link rel="author" href={href('/llms.txt')} />
+<link rel="sitemap" href={href('/sitemap-index.xml')} />
+{w && <link rel="alternate" type="text/markdown" href={href(`/work/${w.slug}.md`)} />}
+
+<script type="application/ld+json" set:html={jsonLd} />

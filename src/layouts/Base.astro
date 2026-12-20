@@ -1,0 +1,144 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Cursor from '../components/Cursor.svelte';
+import SmoothScroll from '../components/SmoothScroll.svelte';
+import CommandPalette from '../components/CommandPalette.svelte';
+import ResumeModal from '../components/ResumeModal.svelte';
+import Seo from '../components/Seo.astro';
+import { profile } from '../data/site';
+import { base, href } from '../lib/base';
+import { getCollection } from 'astro:content';
+import type { FaqItem, VideoMeta, WorkMeta } from '../lib/types';
+
+interface Props {
+  title?: string;
+  description?: string;
+  intro?: boolean;
+  page?: 'home' | 'work';
+  faq?: FaqItem[];
+  work?: WorkMeta;
+  video?: VideoMeta;
+  noindex?: boolean;
+}
+const { title, description = `${profile.name}, ${profile.title}. ${profile.tagline}`, page = 'home', faq, work, video, noindex = false } = Astro.props;
+// Browser title is just the profile handle. The full name stays in og/meta/JSON-LD.
+// Case studies for the search palette, in the same order as the projects log.
+const cases = (await getCollection('work')).sort((x, y) => x.data.order - y.data.order).map((w) => ({ id: w.id, title: w.data.title }));
+const fullTitle = title ? `${title} · ${profile.handle}` : profile.handle;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <Seo title={fullTitle} description={description} page={page} faq={faq} work={work} video={video} noindex={noindex} />
+    <script is:inline define:vars={{ base, homePath: href('/') }}>
+      // Set the theme before first paint so there's no flash.
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem('rd:theme'); } catch (e) {}
+        if (!t) t = 'dark'; // dark by default; the toggle remembers a choice
+        document.documentElement.dataset.theme = t;
+        // First visit this session on the home page: Intro.svelte plays.
+        var seen = null;
+        try { seen = sessionStorage.getItem('rd:intro'); } catch (e) {}
+        if (!seen && (location.pathname === homePath || location.pathname === base) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          document.documentElement.dataset.intro = 'pending';
+          // Count visits (one per session). The first gets the name intro; later ones get a shorter, different loader.
+          var n = 0;
+          try { n = (parseInt(localStorage.getItem('rd:visits') || '0', 10) || 0) + 1; localStorage.setItem('rd:visits', String(n)); } catch (e) {}
+          document.documentElement.dataset.introKind = n <= 1 ? 'name' : n % 2 === 0 ? 'boot' : 'again';
+        }
+      })();
+      document.addEventListener('astro:after-swap', function () {
+        var t = null;
+        try { t = localStorage.getItem('rd:theme'); } catch (e) {}
+        if (t) document.documentElement.dataset.theme = t;
+      });
+    </script>
+    <script is:inline define:vars={{ awayIcon: href('/favicon-away.svg'), favIcon: href('/favicon.svg') }}>
+      // Tab title and favicon change while the tab is hidden. Listeners sit on
+      // document, so they survive ClientRouter swaps; the title and icon are
+      // re-read on astro:page-load so the restored values match the current page.
+      (function () {
+        if (window.__rdAway) return;
+        window.__rdAway = true;
+        var AWAY = ["brb? the build's still running.", 'come back, prod is lonely.', 'psst. the tests passed.', 'still here. still compiling.', 'your tab misses you.', 'i was mid-sentence.'];
+        var BACK = "oh, you're back.";
+        var AWAY_ICON = awayIcon;
+        var home = { title: document.title, icon: favIcon };
+        var turn = 0, wasAway = false, backTimer = 0;
+        function iconEl() { return document.querySelector('link[rel="icon"][type="image/svg+xml"]'); }
+        function remember() {
+          if (AWAY.indexOf(document.title) < 0 && document.title !== BACK) home.title = document.title;
+          var el = iconEl();
+          if (el && el.getAttribute('href') !== AWAY_ICON) home.icon = el.getAttribute('href');
+        }
+        var blurred = false;
+        function apply() {
+          var el = iconEl();
+          clearTimeout(backTimer);
+          if (document.hidden || blurred) {
+            if (!wasAway) { wasAway = true; document.title = AWAY[turn++ % AWAY.length]; } // a different line each time
+            if (el) el.setAttribute('href', AWAY_ICON);
+          } else {
+            if (el) el.setAttribute('href', home.icon);
+            if (wasAway) { wasAway = false; document.title = BACK; backTimer = setTimeout(function () { document.title = home.title; }, 1600); }
+            else document.title = home.title;
+          }
+        }
+        document.addEventListener('visibilitychange', function () { remember(); apply(); });
+        // Also when the window loses focus (another app or window in front), not just hidden tabs.
+        window.addEventListener('blur', function () { remember(); blurred = true; apply(); });
+        window.addEventListener('focus', function () { blurred = false; apply(); });
+        document.addEventListener('astro:page-load', function () { remember(); apply(); });
+        remember();
+        apply();
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip pill" href="#main">Skip to content</a>
+    <slot name="intro" />
+    <div class="page">
+      <Header />
+      <main id="main">
+        <slot />
+      </main>
+      <Footer />
+    </div>
+    <Cursor client:only="svelte" />
+    <SmoothScroll client:only="svelte" />
+    <CommandPalette client:idle cases={cases} />
+    <ResumeModal client:load />
+    <script>
+      import { play, type SoundName } from '../lib/sound';
+      import { toast, copiedLine } from '../lib/toast';
+      // Any element with data-sound="name" plays that sound when clicked.
+      document.addEventListener('click', (e) => {
+        const el = (e.target as HTMLElement).closest<HTMLElement>('[data-sound]');
+        if (el?.dataset.sound) play(el.dataset.sound as SoundName);
+      });
+      // A very quiet tick when the mouse arrives on something you can press.
+      let lastHover: Element | null = null;
+      document.addEventListener('pointerover', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const el = (e.target as Element).closest?.('a, button, [data-sound]') ?? null;
+        if (el && el !== lastHover) play('hover');
+        lastHover = el;
+      }, { passive: true });
+
+      // Copying selected text gets the same toast as the copy buttons, worded for what was copied.
+      document.addEventListener('copy', () => {
+        const text = String(getSelection() ?? '');
+        if (text.trim()) toast(copiedLine(text));
+      });
+
+      // For whoever opens the console.
+      console.log('%c af %c hi, fellow inspector.', 'background:#faf9f5;color:#141413;font:600 14px Georgia,serif;padding:2px 6px;border-radius:4px', 'font:13px ui-monospace,monospace');
+      console.log('%cthe source is tidy, I promise. press D on the page to deploy, ⌘K to jump around.\nsay hi: azkiff23@gmail.com', 'font:12px ui-monospace,monospace;color:#87867f');
+    </script>
+  </body>
+</html>
